@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teste ESPN API</title>
+<style>
+body{background:#07111e;color:#ddd6c4;font-family:Georgia,serif;padding:16px;max-width:700px;margin:0 auto}
+h2{color:#c9a84c;margin-bottom:14px;font-size:18px}
+button{background:linear-gradient(135deg,#c9a84c,#f0d878);color:#0a0a0f;border:none;border-radius:8px;padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer;width:100%;margin-bottom:10px;font-family:Georgia,serif}
+#log{background:#050e1a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:12px;min-height:80px;font-size:11px;line-height:1.9;word-break:break-all}
+.ok{color:#3ddc84}.err{color:#ff6060}.inf{color:#c9a84c}.dim{color:#6b7a90}
+</style>
+</head>
+<body>
+<h2>Teste ESPN API - Mundial 2026</h2>
+<button onclick="run()">Testar</button>
+<div id="log"><span class="dim">Aguarda...</span></div>
+<script>
+function log(msg, cls){
+  var d=document.getElementById("log");
+  if(d.querySelector(".dim")) d.innerHTML="";
+  var el=document.createElement("div");
+  el.className=cls||"dim";
+  el.textContent=msg;
+  d.appendChild(el);
+}
+function run(){
+  document.getElementById("log").innerHTML="";
+
+  var tests = [
+    {label:"ESPN scoreboard (hoje)", url:"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard"},
+    {label:"ESPN scoreboard (data fixa)", url:"https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard?dates=20260611-20260720"}
+  ];
+
+  tests.forEach(function(t){
+    fetch(t.url)
+    .then(function(r){
+      log(t.label + " -> HTTP " + r.status, r.ok?"ok":"err");
+      return r.json();
+    })
+    .then(function(d){
+      var events = d.events || [];
+      log("  Total eventos: " + events.length, events.length?"ok":"err");
+      if(events.length > 0){
+        log("  Leagues: " + (d.leagues?d.leagues.map(function(l){return l.name;}).join(", "):"?"), "dim");
+        events.slice(0,8).forEach(function(e){
+          var comp = e.competitions && e.competitions[0];
+          var status = comp && comp.status && comp.status.type && comp.status.type.description;
+          var competitors = comp && comp.competitors || [];
+          var home = competitors.find(function(c){return c.homeAway==="home";});
+          var away = competitors.find(function(c){return c.homeAway==="away";});
+          log("    " + e.date + " | " + (home?home.team.displayName:"?") + " " + (home?home.score:"") +
+              " - " + (away?away.score:"") + " " + (away?away.team.displayName:"?") + " [" + status + "]", "ok");
+        });
+      } else {
+        log("  Resposta: " + JSON.stringify(d).substring(0,300), "dim");
+      }
+    })
+    .catch(function(e){
+      log(t.label + " ERRO: " + e.message, "err");
+    });
+  });
+
+  // Also try the dedicated World Cup endpoint
+  fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/teams")
+  .then(function(r){
+    log("ESPN teams endpoint -> HTTP " + r.status, r.ok?"ok":"err");
+    return r.json();
+  })
+  .then(function(d){
+    var teams = (d.sports&&d.sports[0]&&d.sports[0].leagues&&d.sports[0].leagues[0]&&d.sports[0].leagues[0].teams)||[];
+    log("  Total teams: " + teams.length, teams.length?"ok":"err");
+  })
+  .catch(function(e){ log("teams ERRO: "+e.message,"err"); });
+}
+</script>
+</body>
+</html>
